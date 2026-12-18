@@ -5,8 +5,12 @@ import io
 
 import pandas as pd
 
+import logging
+
 from ..common import Component, build, from_series, http_get, pct_score
 from . import prices
+
+log = logging.getLogger("sentiment")
 
 
 @build("momentum", "市场动量", "Market momentum",
@@ -60,7 +64,8 @@ def junk(c: Component) -> Component:
         df.columns = ["date", "v"]
         raw = pd.to_numeric(df.set_index(pd.to_datetime(df["date"]))["v"], errors="coerce").dropna()
         return from_series(c, raw, pct_score(raw, invert=True))
-    except Exception:  # noqa: BLE001 - fall back to an ETF proxy
+    except Exception as e:  # noqa: BLE001 - fall back to an ETF proxy
+        log.warning("FRED HY spread failed (%s: %s); using HYG/IEF proxy", type(e).__name__, e)
         c.name_zh, c.name_en = "垃圾债需求", "Junk bond demand"
         c.desc_zh = "高收益债(HYG) 与中期美债(IEF) 的 20 日收益差（FRED 不可用时的替代）。"
         c.desc_en = "20-day return of high yield (HYG) minus Treasuries (IEF); used when FRED is down."
