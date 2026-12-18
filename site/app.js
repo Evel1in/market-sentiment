@@ -78,6 +78,7 @@
     range: localStorage.getItem("range") || "3m",
     market: "us",
     table: false,
+    hidden: new Set(),
     latest: null,
     history: null,
   };
@@ -232,17 +233,37 @@
     return out;
   }
 
-  function renderTrend() {
+  function renderTrend(animate) {
     const series = seriesFor(state.range);
-    $("#trend-legend").replaceChildren(...series.map((se) =>
-      h("span", null, h("i", { style: `background:${se.color}` }), se.name)));
+    const legend = $("#trend-legend");
+    legend.replaceChildren(...series.map((se) => {
+      const on = !state.hidden.has(se.key);
+      return h("button", {
+        type: "button", class: "legend-item", "aria-pressed": String(on), "data-key": se.key,
+        onclick: () => {
+          if (on) state.hidden.add(se.key); else state.hidden.delete(se.key);
+          if (state.hidden.size === series.length) state.hidden.delete(se.key); // keep one visible
+          renderTrend(false);
+        },
+        onpointerenter: () => focusSeries(se.key), onpointerleave: () => focusSeries(null),
+        onfocus: () => focusSeries(se.key), onblur: () => focusSeries(null),
+      }, h("i", { style: `background:${se.color}` }), se.name,
+        h("b", null, se.pts.length ? Math.round(se.pts[se.pts.length - 1][1]) : "—"));
+    }));
     $("#trend-note").textContent = state.range === "7d" ? t("noteHourly") : t("noteDaily");
     $("#table-toggle").textContent = state.table ? t("showChart") : t("showTable");
     $("#table-toggle").setAttribute("aria-pressed", String(state.table));
     $("#trend-chart").hidden = state.table;
     $("#trend-table").hidden = !state.table;
     if (state.table) return renderTable(series);
-    drawLines($("#trend-chart"), series);
+    drawLines($("#trend-chart"), series.filter((se) => !state.hidden.has(se.key)), animate !== false);
+  }
+
+  // Emphasis: the focused market keeps full strength, the rest recede.
+  function focusSeries(key) {
+    document.querySelectorAll("#trend-chart [data-series]").forEach((el) => {
+      el.style.opacity = !key || el.dataset.series === key ? "" : "0.18";
+    });
   }
 
   function renderTable(series) {
@@ -261,63 +282,128 @@
     $("#trend-table").replaceChildren(table);
   }
 
-  function drawLines(box, series) {
-    const W = Math.max(320, box.clientWidth), H = W < 600 ? 260 : 320;
-    const M = { l: 34, r: W < 600 ? 12 : (state.lang === "zh" ? 84 : 128), t: 12, b: 26 };
+  // Monotone cubic interpolation (same rule as d3.curveMonotoneX): smooth, never
+  // overshoots between two points, and passes exactly through every data point.
+  function smoothPath(p) {
+    const n = p.length;
+    const f = (v) => v.toFixed(1);
+    if (n < 3) return p.map((q, i) => `${i ? "L" : "M"}${f(q[0])},${f(q[1])}`).join("");
+    const sign = (v) => (v < 0 ? -1 : 1);
+    const tang = new Array(n);
+    for (let i = 1; i < n - 1; i++) {
+      const h0 = p[i][0] - p[i - 1][0], h1 = p[i + 1][0] - p[i][0];
+      const s0 = h0 ? (p[i][1] - p[i - 1][1]) / h0 : 0, s1 = h1 ? (p[i + 1][1] - p[i][1]) / h1 : 0;
+      const pp = (s0 * h1 + s1 * h0) / (h0 + h1 || 1);
+      tang[i] = (sign(s0) + sign(s1)) * Math.min(Math.abs(s0), Math.abs(s1), 0.5 * Math.abs(pp)) || 0;
+    }
+    const end = (i, j, tk) => {
+      const hh = p[j][0] - p[i][0];
+      return hh ? (3 * (p[j][1] - p[i][1]) / hh - tk) / 2 : tk;
+    };
+    tang[0] = end(0, 1, tang[1]);
+    tang[n - 1] = end(n - 2, n - 1, tang[n - 2]);
+    let d = `M${f(p[0][0])},${f(p[0][1])}`;
+    for (let i = 0; i < n - 1; i++) {
+      const dx = (p[i + 1][0] - p[i][0]) / 3;
+      d += `C${f(p[i][0] + dx)},${f(p[i][1] + dx * tang[i])},${f(p[i + 1][0] - dx)},${f(p[i + 1][1] - dx * tang[i + 1])},${f(p[i + 1][0])},${f(p[i + 1][1])}`;
+    }
+    return d;
+  }
+
+  function drawLines(box, series, animate) {
+    const narrow = box.clientWidth < 600;
+    const W = Math.max(320, box.clientWidth), H = narrow ? 280 : 360;
+    const M = { l: 38, r: narrow ? 14 : (state.lang === "zh" ? 92 : 132), t: 14, b: 28 };
     const all = series.flatMap((se) => se.pts.map((p) => p[0]));
     box.replaceChildren();
     if (!all.length) return;
+    const hourly = state.range === "7d";
     const x0 = Math.min(...all), x1 = Math.max(...all) || x0 + 1;
-    const X = (x) => M.l + ((x - x0) / Math.max(1, x1 - x0)) * (W - M.l - M.r);
+    const PW = W - M.l - M.r;
+    const X = (x) => M.l + ((x - x0) / Math.max(1, x1 - x0)) * PW;
     const Y = (v) => M.t + (1 - v / 100) * (H - M.t - M.b);
     const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "img", tabindex: 0,
       "aria-label": `${t("trend")} (0–100)` });
 
-    // zone tint + gridlines
-    svg.append(s("rect", { x: M.l, y: Y(100), width: W - M.l - M.r, height: Y(75) - Y(100), fill: css("--greed-2"), opacity: 0.05 }));
-    svg.append(s("rect", { x: M.l, y: Y(25), width: W - M.l - M.r, height: Y(0) - Y(25), fill: css("--fear-2"), opacity: 0.05 }));
+    // Sentiment bands: a quiet diverging tint, strongest at the extremes, none at neutral.
+    const tints = { extreme_fear: [css("--fear-2"), 0.09], fear: [css("--fear-2"), 0.04],
+      greed: [css("--greed-2"), 0.04], extreme_greed: [css("--greed-2"), 0.08] };
+    for (const b of BANDS) {
+      const tint = tints[b.key];
+      if (!tint) continue;
+      svg.append(s("rect", { x: M.l, y: Y(b.to), width: PW, height: Y(b.from) - Y(b.to), fill: tint[0], opacity: tint[1] }));
+    }
+    // band key: a thin strip beside the y-axis (names live in the legend under the cards)
+    for (const b of BANDS) {
+      const r = s("rect", { x: M.l - 5, y: Y(b.to) + 1, width: 3, height: Y(b.from) - Y(b.to) - 2, rx: 1.5, fill: css(b.v) });
+      r.append(s("title", null, `${t("labels")[b.key]} ${b.from}–${b.to === 100 ? 100 : b.to - 1}`));
+      svg.append(r);
+    }
     for (const v of [0, 25, 50, 75, 100]) {
       svg.append(s("line", { x1: M.l, x2: W - M.r, y1: Y(v), y2: Y(v), stroke: v === 0 ? css("--axis") : css("--grid"), "stroke-width": 1 }));
-      svg.append(s("text", { x: M.l - 8, y: Y(v) + 4, "text-anchor": "end" }, v));
+      svg.append(s("text", { x: M.l - 10, y: Y(v) + 4, "text-anchor": "end" }, v));
     }
-    if (W >= 600) {
-      svg.append(s("text", { x: M.l + 6, y: Y(100) + 14 }, t("greedZone")));
-      svg.append(s("text", { x: M.l + 6, y: Y(0) - 6 }, t("fearZone")));
-    }
-    // x ticks
-    const span = x1 - x0, hourly = state.range === "7d";
-    const n = Math.max(2, Math.min(7, Math.floor((W - M.l - M.r) / 110)));
+
+    // x ticks at clean calendar steps
+    const span = x1 - x0;
+    const locale = state.lang === "zh" ? "zh-CN" : "en-US";
+    const n = Math.max(2, Math.min(7, Math.floor(PW / 110)));
     for (let i = 0; i <= n; i++) {
       const x = x0 + (span * i) / n;
       const d = new Date(x);
-      const label = hourly ? d.toLocaleDateString(state.lang === "zh" ? "zh-CN" : "en-US", { month: "numeric", day: "numeric" })
+      const label = hourly ? d.toLocaleDateString(locale, { month: "numeric", day: "numeric", weekday: "short" })
         : fmtDate(d, state.range === "1y" && (i === 0 || d.getUTCMonth() === 0));
-      svg.append(s("text", { x: X(x), y: H - 6, "text-anchor": i === 0 ? "start" : i === n ? "end" : "middle" }, label));
+      svg.append(s("line", { x1: X(x), x2: X(x), y1: H - M.b, y2: H - M.b + 4, stroke: css("--axis") }));
+      svg.append(s("text", { x: X(x), y: H - 8, "text-anchor": i === 0 ? "start" : i === n ? "end" : "middle" }, label));
     }
-    // lines
+
+    // lines: split at data gaps, smooth each run
+    const gapMs = hourly ? 6 * 3600e3 : 6 * 864e5;
+    const paths = [];
     for (const se of series) {
       if (!se.pts.length) continue;
-      let d = "", prev = null;
-      for (const [x, v] of se.pts) {
-        const gapBreak = prev && x - prev > (hourly ? 6 * 3600e3 : 6 * 864e5);
-        d += `${!d || gapBreak ? "M" : "L"}${X(x).toFixed(1)},${Y(v).toFixed(1)}`;
-        prev = x;
+      const g = s("g", { "data-series": se.key, class: "series" });
+      const runs = [[]];
+      se.pts.forEach(([x, v], i) => {
+        if (i && x - se.pts[i - 1][0] > gapMs) runs.push([]);
+        runs[runs.length - 1].push([X(x), Y(v)]);
+      });
+      for (const run of runs) {
+        const path = s("path", { d: smoothPath(run), fill: "none", stroke: css(se.colorVar), "stroke-width": 2,
+          "stroke-linejoin": "round", "stroke-linecap": "round" });
+        g.append(path);
+        paths.push(path);
       }
-      svg.append(s("path", { d, fill: "none", stroke: css(se.colorVar), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
       const [lx, lv] = se.pts[se.pts.length - 1];
-      svg.append(s("circle", { cx: X(lx), cy: Y(lv), r: 4, fill: css(se.colorVar), stroke: css("--surface"), "stroke-width": 2 }));
+      g.append(s("circle", { cx: X(lx), cy: Y(lv), r: 4.5, fill: css(se.colorVar), stroke: css("--surface"), "stroke-width": 2, class: "end-dot" }));
+      g.addEventListener("pointerenter", () => focusSeries(se.key));
+      g.addEventListener("pointerleave", () => focusSeries(null));
+      svg.append(g);
     }
-    // end labels (wide screens only), nudged apart when close
-    if (W >= 600) {
-      const ends = series.filter((se) => se.pts.length).map((se) => ({ se, y: Y(se.pts[se.pts.length - 1][1]), v: se.pts[se.pts.length - 1][1] }))
-        .sort((a, b) => a.y - b.y);
-      for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
-      for (const e of ends) svg.append(s("text", { x: W - M.r + 8, y: e.y + 4, fill: css("--text"), "font-weight": 600 }, `${Math.round(e.v)} ${e.se.name}`));
+
+    // end labels: value + name beside each line end, spread apart with leader lines when crowded
+    if (!narrow) {
+      const ends = series.filter((se) => se.pts.length).map((se) => {
+        const [lx, lv] = se.pts[se.pts.length - 1];
+        return { se, x: X(lx), y0: Y(lv), y: Y(lv), v: lv };
+      }).sort((a, b) => a.y0 - b.y0);
+      const gap = 15;
+      for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < gap) ends[i].y = ends[i - 1].y + gap;
+      const overflow = ends.length ? ends[ends.length - 1].y - (H - M.b) : 0;
+      if (overflow > 0) ends.forEach((e) => { e.y -= overflow; });
+      for (const e of ends) {
+        const g = s("g", { "data-series": e.se.key });
+        const lx = W - M.r + 10;
+        if (Math.abs(e.y - e.y0) > 2) g.append(s("path", { d: `M${e.x + 6},${e.y0}L${lx - 4},${e.y}`, stroke: css("--axis"), fill: "none" }));
+        g.append(s("text", { x: lx, y: e.y + 4, class: "end-label" },
+          s("tspan", { "font-weight": 600, fill: css("--text") }, Math.round(e.v)), ` ${e.se.name}`));
+        svg.append(g);
+      }
     }
 
     // crosshair + tooltip
     const cross = s("line", { y1: M.t, y2: H - M.b, stroke: css("--axis"), "stroke-width": 1, visibility: "hidden" });
-    const dots = series.map((se) => s("circle", { r: 4, fill: css(se.colorVar), stroke: css("--surface"), "stroke-width": 2, visibility: "hidden" }));
+    const dots = series.map((se) => s("circle", { r: 4.5, fill: css(se.colorVar), stroke: css("--surface"), "stroke-width": 2, visibility: "hidden" }));
     svg.append(cross, ...dots);
     const xs = [...new Set(all)].sort((a, b) => a - b);
     const tip = $("#tooltip");
@@ -358,7 +444,7 @@
       cross.setAttribute("visibility", "hidden"); dots.forEach((d) => d.setAttribute("visibility", "hidden")); tip.hidden = true;
     }
     const nearest = (px) => {
-      const x = x0 + ((px - M.l) / (W - M.l - M.r)) * (x1 - x0);
+      const x = x0 + ((px - M.l) / PW) * (x1 - x0);
       let lo = 0, hi = xs.length - 1;
       while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (xs[mid] < x) lo = mid; else hi = mid; }
       return Math.abs(xs[lo] - x) < Math.abs(xs[hi] - x) ? lo : hi;
@@ -367,7 +453,7 @@
       const r = svg.getBoundingClientRect();
       show(nearest(((e.clientX - r.left) / r.width) * W), e.clientX, e.clientY);
     });
-    svg.addEventListener("pointerleave", hide);
+    svg.addEventListener("pointerleave", () => { hide(); focusSeries(null); });
     svg.addEventListener("blur", hide);
     svg.addEventListener("focus", () => show(idx));
     svg.addEventListener("keydown", (e) => {
@@ -376,6 +462,19 @@
       if (e.key === "Escape") hide();
     });
     box.append(svg);
+
+    // draw-in animation (skipped for reduced motion and for redraws like resize)
+    if (animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      for (const p of paths) {
+        const len = p.getTotalLength();
+        p.style.strokeDasharray = `${len}`;
+        p.style.strokeDashoffset = `${len}`;
+        p.getBoundingClientRect();
+        p.style.transition = "stroke-dashoffset 900ms cubic-bezier(.3,.7,.2,1)";
+        p.style.strokeDashoffset = "0";
+        p.addEventListener("transitionend", () => { p.style.strokeDasharray = ""; p.style.transition = ""; }, { once: true });
+      }
+    }
   }
 
   // ---------- detail ----------
@@ -447,14 +546,14 @@
     $("#method-body").innerHTML = METHOD[state.lang]; // static, authored above
   }
 
-  function renderAll() {
+  function renderAll(animate = true) {
     applyLang();
     document.querySelectorAll("[data-range]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === state.range)));
     if (!state.latest) return;
     $("#updated").textContent = fmtTime(state.latest.generated_at);
     $("#updated").setAttribute("datetime", state.latest.generated_at);
     renderCards();
-    renderTrend();
+    renderTrend(animate);
     renderTabs();
     renderDetail();
   }
@@ -480,7 +579,7 @@
     });
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", renderAll);
     let rt;
-    window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => state.latest && renderTrend(), 150); });
+    window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => state.latest && renderTrend(false), 150); });
   }
 
   async function load() {
@@ -491,8 +590,9 @@
         fetch(`data/latest.json${bust}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
         fetch(`data/history.json${bust}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
       ]);
+      const first = !state.latest;
       state.latest = latest; state.history = history;
-      renderAll();
+      renderAll(first);
     } catch (e) {
       if (!state.latest) $("#cards").replaceChildren(h("p", { class: "meter-na" }, t("loadError")));
     } finally {

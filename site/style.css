@@ -105,9 +105,16 @@ a { color: inherit; }
 .panel { background: var(--surface); border: 1px solid var(--ring); border-radius: var(--radius); padding: 18px 18px 14px; margin-top: 20px; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .panel-tools { display: flex; gap: 8px; align-items: center; }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--text-2); margin-bottom: 4px; }
-.legend span { display: inline-flex; align-items: center; gap: 6px; }
-.legend i { width: 14px; height: 2px; border-radius: 1px; display: inline-block; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; color: var(--text-2); margin-bottom: 8px; }
+.legend-item { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--ring); background: var(--surface); border-radius: 999px; padding: 3px 12px 3px 10px; cursor: pointer; color: var(--text); transition: background .15s, opacity .15s; }
+.legend-item:hover { background: var(--hover); }
+.legend-item i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.legend-item b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.legend-item[aria-pressed="false"] { opacity: .45; }
+.legend-item[aria-pressed="false"] i { background: var(--axis) !important; }
+.chart .series, .chart [data-series] { transition: opacity .2s; }
+.chart svg text.zone-label { font-size: 11px; fill: var(--text-2); opacity: .75; }
+.chart svg text.end-label { font-size: 12px; }
 .chart { position: relative; width: 100%; }
 .chart svg { display: block; width: 100%; overflow: visible; }
 .chart svg text { fill: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }

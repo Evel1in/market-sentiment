@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 
 import pandas as pd
+import requests
 
 import logging
 
@@ -58,8 +59,12 @@ def safe_haven(c: Component) -> Component:
 def junk(c: Component) -> Component:
     try:
         start = (pd.Timestamp.today() - pd.Timedelta(days=365 * 5)).strftime("%Y-%m-%d")
+        # FRED stalls requests whose User-Agent is a browser string or an unknown name
+        # (they hang until timeout) but answers common HTTP-library agents, so send
+        # requests' own default here instead of the session's browser-like one.
         r = http_get("https://fred.stlouisfed.org/graph/fredgraph.csv",
-                     params={"id": "BAMLH0A0HYM2", "cosd": start}, timeout=45)
+                     params={"id": "BAMLH0A0HYM2", "cosd": start}, timeout=45, retries=3,
+                     headers={"User-Agent": requests.utils.default_user_agent()})
         df = pd.read_csv(io.StringIO(r.text))
         df.columns = ["date", "v"]
         raw = pd.to_numeric(df.set_index(pd.to_datetime(df["date"]))["v"], errors="coerce").dropna()
