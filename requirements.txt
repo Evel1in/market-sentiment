@@ -1,0 +1,7 @@
+pandas>=2.2,<4
+numpy>=2.0,<3
+yfinance>=1.0,<2
+requests>=2.32,<3
+feedparser>=6.0,<7
+transformers>=5.0,<6
+# torch is installed separately in CI from the CPU-only index (see workflow)
