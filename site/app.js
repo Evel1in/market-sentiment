@@ -19,6 +19,8 @@
       noteDaily: "每日值。早于上线日期的部分由价格类指标回填，不含新闻情绪。",
       greedZone: "贪婪", fearZone: "恐慌",
       loadError: "数据加载失败，请稍后刷新。",
+      followTitle: "关注我的小红书", followBody: "每天解读市场情绪变化，极端信号第一时间提醒。",
+      copyName: "复制名字去搜索", copied: "已复制，打开小红书搜索即可", openXhs: "打开小红书", madeBy: "作者",
     },
     en: {
       title: "Market Mood Monitor", updated: "Updated", overview: "Overview",
@@ -36,6 +38,8 @@
       noteDaily: "Daily values. Days before launch are backfilled from price-based indicators only (no news).",
       greedZone: "Greed", fearZone: "Fear",
       loadError: "Could not load data. Please refresh later.",
+      followTitle: "Follow on Xiaohongshu (RED)", followBody: "Daily notes on market mood, and alerts when sentiment hits an extreme.",
+      copyName: "Copy name to search", copied: "Copied — search it in the Xiaohongshu app", openXhs: "Open Xiaohongshu", madeBy: "By",
     },
   };
 
@@ -63,6 +67,15 @@
 <p><strong>News sentiment.</strong> Every hour the past day's Google News headlines are collected (Chinese for A-shares, English otherwise) and scored by the open-source FinBERT financial sentiment model (ProsusAI/finbert for English, yiyanghkust/finbert-tone-chinese for Chinese). Score = positive probability ÷ (positive + negative probability).</p>
 <p><strong>Sources.</strong> Yahoo Finance, FRED, CBOE (via Yahoo), Sina Finance, Eastmoney, alternative.me, Hyperliquid, Deribit, CFTC, Google News. All public; some are delayed 15+ minutes; CFTC positioning is weekly and margin debt is daily.</p>`,
   };
+
+  // Social profile shown in the header, the follow card and the footer.
+  // Set `url` to the profile link (小红书 → 我 → 分享主页 → 复制链接) to link straight to it.
+  const SOCIAL = {
+    name: "AI交易七七人",
+    url: "",
+  };
+  const socialUrl = () => SOCIAL.url ||
+    `https://www.xiaohongshu.com/search_result?keyword=${encodeURIComponent(SOCIAL.name)}`;
 
   const MARKET_COLOR = { us: "--m-us", cn: "--m-cn", crypto: "--m-crypto", gold: "--m-gold" };
   const BANDS = [
@@ -558,6 +571,23 @@
     renderDetail();
   }
 
+  function setupSocial() {
+    document.querySelectorAll(".social-name").forEach((el) => { el.textContent = SOCIAL.name; });
+    for (const id of ["social-top", "social-link", "social-foot"]) $("#" + id).setAttribute("href", socialUrl());
+    $("#social-top").setAttribute("aria-label", `小红书 ${SOCIAL.name}`);
+    $("#copy-name").addEventListener("click", async () => {
+      const btn = $("#copy-name");
+      try {
+        await navigator.clipboard.writeText(SOCIAL.name);
+      } catch {
+        const ta = h("textarea", { style: "position:fixed;opacity:0" }, SOCIAL.name);
+        document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove();
+      }
+      btn.textContent = t("copied");
+      setTimeout(() => { btn.textContent = t("copyName"); }, 2500);
+    });
+  }
+
   function setupControls() {
     document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => {
       state.lang = b.dataset.lang; localStorage.setItem("lang", state.lang); renderAll();
@@ -600,6 +630,7 @@
     }
   }
 
+  setupSocial();
   setupControls();
   renderAll();
   load();

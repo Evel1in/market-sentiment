@@ -174,3 +174,33 @@ h3 { font-size: 14px; color: var(--text-2); font-weight: 600; margin-bottom: 8px
 .tooltip .tt-row i { width: 12px; height: 2px; display: inline-block; }
 .tooltip .tt-row b { font-variant-numeric: tabular-nums; }
 .loading { opacity: .5; }
+
+/* social */
+.xhs-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 5px; background: #ff2442; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .5px; flex: none; }
+.social-pill { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 6px; border: 1px solid var(--ring); border-radius: 999px; background: var(--page); text-decoration: none; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.social-pill:hover { background: var(--hover); }
+@media (max-width: 560px) { .social-pill .social-name { display: none; } .social-pill { padding: 0 6px; } .brand h1 { font-size: 16px; } }
+.follow { margin-top: 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; padding: 18px 20px; border-radius: var(--radius); border: 1px solid var(--ring); background: linear-gradient(100deg, rgba(255, 36, 66, .07), rgba(255, 36, 66, 0) 60%), var(--surface); }
+.follow h2 { font-size: 17px; }
+.follow p { margin: 4px 0 0; color: var(--text-2); font-size: 14px; }
+.follow-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.follow-id { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; margin-right: 4px; }
+.btn-primary { border: 0; background: #ff2442; color: #fff; border-radius: 8px; padding: 8px 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.btn-primary:hover { filter: brightness(1.05); }
+.btn-ghost { border: 1px solid var(--ring); background: var(--surface); border-radius: 8px; padding: 7px 14px; font-size: 14px; text-decoration: none; color: var(--text); }
+.btn-ghost:hover { background: var(--hover); }
+.foot-social a { font-weight: 600; text-decoration: none; color: var(--text); }
+.foot-social a:hover { text-decoration: underline; }
+.seg button { white-space: nowrap; }
+@media (max-width: 560px) {
+  .top-inner { gap: 8px; }
+  .brand { gap: 8px; min-width: 0; }
+  .brand-mark { width: 26px; height: 26px; }
+  .brand h1 { font-size: 15px; white-space: nowrap; }
+  .updated { font-size: 11px; white-space: nowrap; }
+  .controls { gap: 6px; }
+  .seg button { padding: 4px 8px; }
+  .icon-btn { width: 30px; height: 30px; }
+}
+.brand > div { min-width: 0; }
+.updated { overflow: hidden; text-overflow: ellipsis; }

@@ -19,6 +19,9 @@
         </div>
       </div>
       <div class="controls">
+        <a class="social-pill" id="social-top" target="_blank" rel="noopener noreferrer">
+          <span class="xhs-badge" aria-hidden="true">小红书</span><span class="social-name"></span>
+        </a>
         <div class="seg" role="group" aria-label="Language">
           <button type="button" data-lang="zh">中文</button>
           <button type="button" data-lang="en">EN</button>
@@ -65,6 +68,18 @@
       <div id="detail"></div>
     </section>
 
+    <section class="follow" aria-labelledby="follow-h">
+      <div class="follow-text">
+        <h2 id="follow-h" data-i18n="followTitle">关注我的小红书</h2>
+        <p data-i18n="followBody">每天解读市场情绪变化，极端信号第一时间提醒。</p>
+      </div>
+      <div class="follow-actions">
+        <div class="follow-id"><span class="xhs-badge" aria-hidden="true">小红书</span><b class="social-name"></b></div>
+        <button type="button" class="btn-primary" id="copy-name" data-i18n="copyName">复制名字去搜索</button>
+        <a class="btn-ghost" id="social-link" target="_blank" rel="noopener noreferrer" data-i18n="openXhs">打开小红书</a>
+      </div>
+    </section>
+
     <section class="panel method" aria-labelledby="method-h">
       <h2 id="method-h" data-i18n="method">方法说明</h2>
       <div id="method-body"></div>
@@ -72,6 +87,7 @@
   </main>
 
   <footer class="wrap foot">
+    <p class="foot-social"><span data-i18n="madeBy">作者</span> · <a class="social-name" id="social-foot" target="_blank" rel="noopener noreferrer"></a></p>
     <p data-i18n="disclaimer">仅供参考，不构成投资建议。数据来自公开来源，可能有延迟或错误。</p>
   </footer>
 
