@@ -1,0 +1,12 @@
+// Used when the repo is imported as a Cloudflare Worker (dash: Create application -> From Git repository).
+// Static files come from site/; /data/*.json is proxied from GitHub Pages, where the hourly job publishes it.
+{
+  "name": "market-sentiment",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./site",
+    "binding": "ASSETS",
+    "run_worker_first": ["/data/*"]
+  }
+}
