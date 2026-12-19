@@ -1,0 +1,16 @@
+# Netlify: publish the static site and proxy /data/* to the GitHub Pages copy,
+# which the hourly workflow refreshes, so Netlify never needs to redeploy for data.
+[build]
+  publish = "site"
+  command = "echo 'static site, no build'"
+
+[[redirects]]
+  from = "/data/*"
+  to = "https://evel1in.github.io/market-sentiment/data/:splat"
+  status = 200
+  force = true
+
+[[headers]]
+  for = "/data/*"
+  [headers.values]
+    Cache-Control = "public, max-age=120"

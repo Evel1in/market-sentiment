@@ -21,8 +21,6 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    env:
-      HAS_HSK: ${{ secrets.HSK_API_KEY != '' }}
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -57,42 +55,6 @@ jobs:
 
       - name: Build sentiment data
         run: python -m pipeline.build --state state --out site/data
-
-      # Mirror on 花生壳 file hosting (filed .fun domain, opens in mainland China and
-      # inside WeChat). Runs only once the HSK_API_KEY secret exists. The first run
-      # creates the site; its resource id is kept in state/hsk.json so every later
-      # run updates the same link. A failure here never blocks GitHub Pages.
-      - name: Deploy to 花生壳
-        if: ${{ env.HAS_HSK == 'true' }}
-        continue-on-error: true
-        env:
-          HSK_API_KEY: ${{ secrets.HSK_API_KEY }}
-        run: |
-          set -euo pipefail
-          npm install -g --ignore-scripts @aweray/hsk-cli@0.11
-          zipf="$RUNNER_TEMP/site.zip"
-          rm -f "$zipf" && (cd site && zip -qr "$zipf" .)
-          mkdir -p state
-          id=$(python3 -c "import json;print(json.load(open('state/hsk.json')).get('resource_id',''))" 2>/dev/null || true)
-          if [ -n "$id" ]; then
-            hsk-cli file-hosting update "$zipf" --resource-id "$id" --entry-file index.html --yes --api-key "$HSK_API_KEY" --json > "$RUNNER_TEMP/hsk.json"
-          else
-            hsk-cli host "$zipf" --api-key "$HSK_API_KEY" --json > "$RUNNER_TEMP/hsk.json"
-          fi
-          python3 - "$RUNNER_TEMP/hsk.json" <<'PY'
-          import json, sys, os
-          r = json.load(open(sys.argv[1]))
-          if not r.get("success"):
-              sys.exit(f"花生壳 deploy failed: {r.get('code')} {r.get('error')}")
-          path = "state/hsk.json"
-          old = json.load(open(path)) if os.path.exists(path) else {}
-          rid = str(r.get("resourceId") or r.get("resource_id") or old.get("resource_id") or "")
-          url = r.get("publicUrl") or r.get("public_url") or old.get("public_url") or ""
-          json.dump({"resource_id": rid, "public_url": url}, open(path, "w"))
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
-              f.write(f"### 花生壳\n- url: {url}\n- resource id: {rid}\n- claimed: {r.get('claimed', 'n/a')}\n")
-          print("花生壳 url:", url, "resource:", rid, "claimed:", r.get("claimed"))
-          PY
 
       - name: Save state
         run: |
