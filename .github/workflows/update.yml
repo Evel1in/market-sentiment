@@ -69,6 +69,20 @@ jobs:
           git commit -q -m "state $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:data
 
+      # Built site (pages + fresh data) as a single commit on `site-build`. Hosts
+      # that deploy straight from a Git branch (EdgeOne, Cloudflare Pages, …) can
+      # watch this branch: every hourly push redeploys them, no API token needed.
+      - name: Publish built site to site-build branch
+        run: |
+          out="$RUNNER_TEMP/site-build"
+          rm -rf "$out" && cp -r site "$out" && cd "$out"
+          git init -q -b site-build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "site $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:site-build
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
