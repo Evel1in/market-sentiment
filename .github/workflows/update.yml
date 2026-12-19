@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      HAS_VERCEL: ${{ secrets.VERCEL_TOKEN != '' }}
+      HAS_EDGEONE: ${{ secrets.EDGEONE_API_TOKEN != '' }}
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -76,24 +76,18 @@ jobs:
       - id: deploy
         uses: actions/deploy-pages@v4
 
-      # Second copy of the site on Vercel. Runs only once the VERCEL_TOKEN secret
-      # exists; a Vercel failure never blocks the GitHub Pages deploy above.
-      - name: Deploy to Vercel
-        if: ${{ env.HAS_VERCEL == 'true' }}
+      # Second copy of the site on Tencent EdgeOne (better reach from mainland China).
+      # Runs only once the EDGEONE_API_TOKEN secret exists; an EdgeOne failure never
+      # blocks the GitHub Pages deploy above.
+      - name: Deploy to EdgeOne
+        if: ${{ env.HAS_EDGEONE == 'true' }}
         continue-on-error: true
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_PROJECT: ${{ vars.VERCEL_PROJECT || 'market-sentiment' }}
+          EDGEONE_API_TOKEN: ${{ secrets.EDGEONE_API_TOKEN }}
+          EDGEONE_PROJECT: ${{ vars.EDGEONE_PROJECT || 'market-sentiment' }}
         run: |
-          out="$RUNNER_TEMP/vercel-site"
+          out="$RUNNER_TEMP/edgeone-site"
           rm -rf "$out" && cp -r site "$out"
-          cat > "$out/vercel.json" <<'JSON'
-          {
-            "headers": [
-              { "source": "/data/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=60, s-maxage=300" }] }
-            ]
-          }
-          JSON
-          cd "$out"
-          npx --yes vercel@latest link --yes --project "$VERCEL_PROJECT" --token "$VERCEL_TOKEN"
-          npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
+          # The CLI moved from `edgeone pages` to `edgeone makers` in 2026; try both.
+          npx --yes edgeone@latest pages deploy "$out" -n "$EDGEONE_PROJECT" -t "$EDGEONE_API_TOKEN" \
+            || npx --yes edgeone@latest makers deploy "$out" -n "$EDGEONE_PROJECT" -t "$EDGEONE_API_TOKEN"
